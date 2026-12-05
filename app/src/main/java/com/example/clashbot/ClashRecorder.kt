@@ -38,8 +38,8 @@ class ClashRecorder(private val svc: AccessibilityService) {
     private var lastElixir = 0
 
     // Mismas posiciones que el servicio (proporciones)
-    private val cardX = floatArrayOf(0.30f, 0.45f, 0.60f, 0.75f)
-    private val cardY = 0.885f
+    private val cardX = floatArrayOf(0.31f, 0.50f, 0.69f, 0.875f)
+    private val cardY = 0.912f
 
     // ---------- on / off ----------
     fun start() {

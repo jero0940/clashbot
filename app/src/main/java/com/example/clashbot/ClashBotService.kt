@@ -27,18 +27,18 @@ class ClashBotService : AccessibilityService() {
 
     // ---------- CALIBRACIÓN (ajusta con tus capturas) ----------
     // Barra de elixir: 10 segmentos entre xStart y xEnd, a altura y
-    private val elixirY = 0.972f
-    private val elixirXStart = 0.27f
-    private val elixirXEnd = 0.93f
+    private val elixirY = 0.981f
+    private val elixirXStart = 0.285f
+    private val elixirXEnd = 0.968f
 
     // Las 4 cartas de la mano
-    private val cardY = 0.885f
-    private val cardX = floatArrayOf(0.30f, 0.45f, 0.60f, 0.75f)
+    private val cardY = 0.912f
+    private val cardX = floatArrayOf(0.31f, 0.50f, 0.69f, 0.875f)
 
     // Zonas del campo (tu mitad es la de abajo)
-    private val defendPoint = floatArrayOf(0.50f, 0.66f)   // cerca de tus torres
-    private val attackPointL = floatArrayOf(0.25f, 0.58f)  // puente izquierdo
-    private val attackPointR = floatArrayOf(0.75f, 0.58f)  // puente derecho
+    private val defendPoint = floatArrayOf(0.50f, 0.62f)   // cerca de tus torres
+    private val attackPointL = floatArrayOf(0.20f, 0.50f)  // puente izquierdo
+    private val attackPointR = floatArrayOf(0.79f, 0.50f)  // puente derecho
     // -----------------------------------------------------------
 
     override fun onServiceConnected() {
@@ -113,7 +113,7 @@ class ClashBotService : AccessibilityService() {
         val y = (h * elixirY).toInt()
         var filled = 0
         for (i in 0 until 10) {
-            val frac = elixirXStart + (elixirXEnd - elixirXStart) * (i + 0.5f) / 10f
+            val frac = elixirXStart + (elixirXEnd - elixirXStart) * (i + 0.75f) / 10f
             val px = bmp.getPixel((w * frac).toInt(), y)
             if (isElixirColor(px)) filled++
         }
