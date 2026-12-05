@@ -73,7 +73,7 @@ class ClashRecorder(private val svc: AccessibilityService) {
     }
 
     // ---------- guardar frame (lo llama el bucle principal) ----------
-    fun onFrame(bmp: Bitmap, elixir: Int) {
+    fun onFrame(bmp: Bitmap, elixir: Int, enemyElixir: Float = 0f) {
         val t = System.currentTimeMillis()
         val name = "f_$t.jpg"
         val small = Bitmap.createScaledBitmap(bmp, 360, (360f * bmp.height / bmp.width).toInt(), true)
@@ -81,7 +81,17 @@ class ClashRecorder(private val svc: AccessibilityService) {
         small.recycle()
         lastFrame = name
         lastElixir = elixir
-        append(JSONObject().put("type", "frame").put("t", t).put("frame", name).put("elixir", elixir))
+        append(JSONObject().put("type", "frame").put("t", t).put("frame", name).put("elixir", elixir)
+            .put("enemy_elixir", enemyElixir.toDouble()))
+    }
+
+    /** Carta del rival detectada: dónde, qué carril y su elixir estimado. */
+    fun onEnemySpawn(s: EnemyTracker.Spawn, enemyElixir: Float) {
+        append(
+            JSONObject().put("type", "enemy_spawn").put("t", s.t).put("frame", lastFrame)
+                .put("x", s.x.toDouble()).put("y", s.y.toDouble()).put("lane", s.lane)
+                .put("enemy_elixir", enemyElixir.toDouble())
+        )
     }
 
     // ---------- gesto del usuario ----------

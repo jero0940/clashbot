@@ -22,6 +22,7 @@ class ClashBotService : AccessibilityService() {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     @Volatile private var inClash = false
     private var recorder: ClashRecorder? = null
+    private val enemy = EnemyTracker()
     @Volatile var recording = false
         private set
 
@@ -54,7 +55,11 @@ class ClashBotService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
-        e.packageName?.let { inClash = it == "com.supercell.clashroyale" }
+        val pkg = e.packageName?.toString() ?: return
+        // Ignorar ventanas propias, barra del sistema y teclados
+        if (pkg == packageName || pkg == "com.android.systemui" ||
+            pkg.contains("inputmethod") || pkg.contains("keyboard")) return
+        inClash = pkg == "com.supercell.clashroyale"
     }
 
     override fun onInterrupt() {}
@@ -70,33 +75,65 @@ class ClashBotService : AccessibilityService() {
     private suspend fun mainLoop() {
         while (scope.isActive) {
             delay(400)
-            if (!inClash) continue
+            try {
+                // Respaldo: preguntar qué app está en primer plano
+                rootInActiveWindow?.packageName?.toString()?.let {
+                    if (it != packageName && it != "com.android.systemui" &&
+                        !it.contains("inputmethod") && !it.contains("keyboard")) {
+                        inClash = it == "com.supercell.clashroyale"
+                    }
+                }
+                if (!inClash) continue
 
-            val shot = screenshot() ?: continue
-            val elixir = readElixir(shot)
-            // TODO: aquí irá la detección de enemigos (modelo TFLite)
-            val enemyCrossedRiver = false
+                val shot = screenshot() ?: continue
+                val elixir = readElixir(shot)
+                val now = System.currentTimeMillis()
+                val spawn = enemy.update(shot, now)
 
-            if (recording) recorder?.onFrame(shot, elixir)
-            else decide(elixir, enemyCrossedRiver)
-            shot.recycle()
+                if (recording) {
+                    recorder?.onFrame(shot, elixir, enemy.elixir)
+                    if (spawn != null) recorder?.onEnemySpawn(spawn, enemy.elixir)
+                } else {
+                    decide(elixir, now)
+                }
+                shot.recycle()
+            } catch (t: Throwable) {
+                logError(t)
+            }
         }
+    }
+
+    private fun logError(t: Throwable) {
+        try {
+            java.io.File(getExternalFilesDir(null), "dataset/error.txt")
+                .appendText("${System.currentTimeMillis()} ${t.stackTraceToString()}\n")
+        } catch (_: Throwable) {}
     }
 
     // ===================== DECISIÓN (reglas simples) =====================
     private var nextCard = 0
 
-    private suspend fun decide(elixir: Int, enemyCrossed: Boolean) {
+    private suspend fun decide(elixir: Int, now: Long) {
+        val sp = enemy.recentSpawn(now)
         when {
-            // Defender: si hay enemigo y tengo elixir para una carta media
-            enemyCrossed && elixir >= 4 -> playCard(pickCard(), defendPoint)
-
-            // Atacar: solo si voy a desperdiciar elixir (barra casi llena)
-            elixir >= 9 -> {
-                val side = if (Math.random() < 0.5) attackPointL else attackPointR
-                playCard(pickCard(), side)
+            // Defender en el carril donde el rival acaba de jugar
+            sp != null && elixir >= 4 -> {
+                val x = if (sp.x < 0.5f) 0.30f else 0.70f
+                playCard(pickCard(), floatArrayOf(x, 0.62f))
+                enemy.consume()
             }
+
+            // Castigar: el rival está sin elixir y yo tengo de sobra
+            enemy.elixir <= 3f && elixir >= 6 -> attack()
+
+            // No desperdiciar elixir
+            elixir >= 9 -> attack()
         }
+    }
+
+    private suspend fun attack() {
+        val side = if (Math.random() < 0.5) attackPointL else attackPointR
+        playCard(pickCard(), side)
     }
 
     // Rota entre las 4 cartas (luego: elegir según coste/tipo)
